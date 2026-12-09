@@ -1,0 +1,72 @@
+name: Release
+
+# v* etiketi (ör. v1.0.0) push edilince MSI'ı derler ve GitHub sürümünü oluşturur.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-msi:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install WiX (v5, ücretsiz) + UI uzantısı
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+
+      - name: Sürüm numarasını etiketten al
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}" -replace '^v', ''
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: MSI derle
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -Version "${{ steps.ver.outputs.version }}"
+
+      - name: SHA256 ve sürüm notu
+        id: notes
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $msi = "ClearFrame-$v.msi"
+          $hMsi = (Get-FileHash $msi -Algorithm SHA256).Hash
+          $hPs1 = (Get-FileHash .\ClearFrame.ps1 -Algorithm SHA256).Hash
+          $body = @"
+          ClearFrame'in ilk sürümüne hoş geldin! Oyunların için daha stabil bir kare hızı sağlayan Windows ayarlarını tek yerden, güvenli ve geri alınabilir şekilde yönetebilirsin. Reklamsız, ücretsiz ve açık kaynak.
+
+          ## Kurulum
+          1. Aşağıdan **$msi** dosyasını indir.
+          2. Çift tıkla, kurulumu tamamla (yönetici izni gerekmez).
+          3. **Başlat menüsünden "ClearFrame"** ile aç.
+
+          Kaynak kodun tamamı tek ve okunabilir ``ClearFrame.ps1`` dosyasında. Kaldırmak için önce "Yedek ve geri al" sayfasından değişiklikleri geri almanı öneririz, sonra Ayarlar > Uygulamalar > ClearFrame > Kaldır.
+
+          ## Dosya doğrulama (SHA256)
+          ``````
+          $msi
+          $hMsi
+
+          ClearFrame.ps1
+          $hPs1
+          ``````
+          "@
+          $body | Out-File -FilePath notes.md -Encoding utf8
+
+      - name: Sürümü oluştur
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          gh release create "${{ github.ref_name }}" "ClearFrame-$v.msi" `
+            --title "ClearFrame ${{ github.ref_name }}" --notes-file notes.md

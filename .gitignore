@@ -1,0 +1,21 @@
+# ClearFrame çalışma zamanı verileri (kullanıcı makinesinde %LOCALAPPDATA%\ClearFrame altında tutulur)
+ClearFrame/
+*.log
+*.bak
+
+# Derlenen kurulum paketi (release'e yüklenir, depoda tutulmaz)
+*.msi
+*.wixpdb
+
+# OS / editör
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Derlenen başlatıcı (installer\build.ps1 üretir)
+installer/ClearFrame.exe
+
+# Yerel araç klasörü
+.claude/

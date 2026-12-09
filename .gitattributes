@@ -1,0 +1,4 @@
+# PowerShell 5.1 Türkçe karakterleri doğru okusun diye .ps1 dosyası UTF-8 BOM ile ve olduğu gibi saklanır
+*.ps1 -text
+*.ico binary
+*.md  text eol=lf

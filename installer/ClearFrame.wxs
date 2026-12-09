@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ClearFrame MSI kurulum kaynağı (WiX Toolset v5).
+  Kullanıcı bazlı kurulum: yönetici gerektirmez, %LOCALAPPDATA%\Programs\ClearFrame altına
+  ClearFrame.ps1'i ve onu konsolsuz açan ClearFrame.exe başlatıcısını kopyalar; Başlat menüsüne (ve istenirse masaüstüne) kısayol ekler.
+  Sihirbaz: Hoş geldin > Lisans > Kurulum dizini > Kur > Bitti (kısayol/başlat seçenekleri).
+  Kısayollar ClearFrame.exe'yi açar: yönetici izni ister, PowerShell penceresi hiç görünmez.
+  Derleme (repo kökünden):
+    powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Version 1.0.0
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="ClearFrame"
+           Manufacturer="ClearFrame"
+           Version="$(var.Version)"
+           UpgradeCode="35FC8730-1764-4BBC-99DA-B1DDC8BE44CE"
+           Scope="perUser"
+           Codepage="1254"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="ClearFrame'in daha yeni bir sürümü zaten kurulu." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Uygulama ikonu (kaldırma listesi + kısayollar) -->
+    <Icon Id="ClearFrame.ico" SourceFile="installer\ClearFrame.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ClearFrame.ico" />
+
+    <!-- Kaldırma listesinde görünen ad/sürüm -->
+    <Property Id="ARPCOMMENTS" Value="Açık kaynak, şeffaf Windows oyun optimizasyon aracı." />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/iNUIZ/ClearFrame" />
+
+    <!-- Sihirbaz: Hoş geldin > Lisans > Kurulum dizini > İlerleme > Bitti -->
+    <WixVariable Id="WixUILicenseRtf" Value="installer\license.rtf" />
+    <!-- ClearFrame görselleri: üst şerit (493x58) ve hoş geldin/bitti arka planı (493x312) -->
+    <WixVariable Id="WixUIBannerBmp" Value="installer\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="installer\dialog.bmp" />
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+    <!-- Bitti ekranı: "ClearFrame'i şimdi başlat" onay kutusu (varsayılan işaretli) -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="ClearFrame'i şimdi başlat" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <!-- Masaüstü kısayolu: varsayılan AÇIK (komut satırından INSTALLDESKTOPSHORTCUT=0 ile kapatılabilir) -->
+    <Property Id="INSTALLDESKTOPSHORTCUT" Value="1" />
+
+    <CustomAction Id="LaunchApplication"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;[#ClearFrameExe]&quot;"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="ClearFrame" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- Asıl dosya: tek ve okunabilir ClearFrame.ps1 -->
+    <Component Id="MainScript" Directory="INSTALLFOLDER" Guid="*">
+      <File Id="ClearFramePs1" Source="ClearFrame.ps1" KeyPath="yes" />
+      <!-- Konsolsuz başlatıcı (installer\Launcher.cs, build.ps1 derler) -->
+    </Component>
+    <Component Id="Launcher" Directory="INSTALLFOLDER" Guid="*">
+      <File Id="ClearFrameExe" Source="installer\ClearFrame.exe" KeyPath="yes" />
+    </Component>
+
+    <!-- Başlat menüsü kısayolu: konsolsuz başlatıcıyı açar -->
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="*">
+      <Shortcut Id="ClearFrameShortcut"
+                Name="ClearFrame"
+                Description="ClearFrame — oyun optimizasyonu"
+                Target="[#ClearFrameExe]"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="ClearFrame.ico">
+        <!-- Görev çubuğunda ClearFrame olarak görünmesi için uygulamanın kimliği -->
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="iNUIZ.ClearFrame" />
+      </Shortcut>
+      <RemoveFolder Id="RemoveProgramMenu" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\ClearFrame" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- Masaüstü kısayolu (INSTALLDESKTOPSHORTCUT=1 ise kurulur) -->
+    <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="*" Condition="INSTALLDESKTOPSHORTCUT = 1">
+      <Shortcut Id="ClearFrameDesktopShortcut"
+                Name="ClearFrame"
+                Description="ClearFrame — oyun optimizasyonu"
+                Target="[#ClearFrameExe]"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="ClearFrame.ico">
+        <!-- Görev çubuğunda ClearFrame olarak görünmesi için uygulamanın kimliği -->
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="iNUIZ.ClearFrame" />
+      </Shortcut>
+      <RegistryValue Root="HKCU" Key="Software\ClearFrame" Name="desktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="Main" Title="ClearFrame" Level="1">
+      <ComponentRef Id="MainScript" />
+      <ComponentRef Id="Launcher" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Package>
+</Wix>
